@@ -15,6 +15,8 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
 
+    '''
+    # Defualt random strategy
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
 
@@ -28,3 +30,37 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         return random_move(board, reserves, player)
+'''
+
+
+    def step(self, board, reserves, player, opponent):
+        """Iterative deepening: search depth 1, 2, 3... until time runs out; return best Move."""
+        return random_move(board, reserves, player)   # TEMP: until search is done
+
+    def check_time(self):
+        """Stop the search if the time limit is reached."""
+        pass
+
+    def search_root(self, board, reserves, depth):
+        """Try every move for us at the given depth; return the best Move."""
+        pass
+
+    def max_value(self, board, reserves, depth, alpha, beta, ply):
+        """Our turn: MaxValue(s, alpha, beta) from the slides."""
+        pass
+
+    def min_value(self, board, reserves, depth, alpha, beta, ply):
+        """Opponent's turn: MinValue(s, alpha, beta) from the slides."""
+        pass
+
+    def result(self, board, reserves, player, mv):
+        """Return copies of (board, reserves) with mv played."""
+        pass
+
+    def terminal_value(self, board, last_mover, depth):
+        """Score if the last move ended the game, else None."""
+        pass
+
+    def evaluate(self, board, reserves):
+        """Heuristic score of a position (issue #2)."""
+        pass
