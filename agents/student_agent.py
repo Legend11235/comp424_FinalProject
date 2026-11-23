@@ -7,6 +7,8 @@ from constants import *
 import numpy as np
 import time
 
+CUTOFF = 3
+
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
@@ -60,20 +62,24 @@ class StudentAgent(Agent):
         execute_move(b, r, player, move)
         return b, r
 
-    def max_value(self, board, reserves, player, opponent, alpha, beta):
+    def max_value(self, board, reserves, player, opponent, alpha, beta, ply):
         """Our turn: MaxValue(s, alpha, beta) from the slides."""
+        if ply == CUTOFF:
+            return self.evaluate(board, reserves, player)
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
-            alpha = max(alpha, self.min_value(board_after_move, reserves_after_move, opponent, alpha, beta))
+            alpha = max(alpha, self.min_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, ply + 1))
             if alpha >= beta:
                 return beta
         return alpha
 
-    def min_value(self, board, reserves, player, opponent, alpha, beta):
+    def min_value(self, board, reserves, player, opponent, alpha, beta, ply):
         """Opponent's turn: MinValue(s, alpha, beta) from the slides."""
+        if ply == CUTOFF:
+            return self.evaluate(board, reserves, player)
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
-            beta = min(beta, self.max_value(board_after_move, reserves_after_move, opponent, alpha, beta))
+            beta = min(beta, self.max_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, ply + 1))
             if alpha >= beta:
                 return alpha
         return beta
