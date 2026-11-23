@@ -7,6 +7,8 @@ from constants import *
 import numpy as np
 import time
 
+WIN = 1000000
+
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
@@ -30,38 +32,44 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         return random_move(board, reserves, player)
-    '''
+'''
 
 
     def step(self, board, reserves, player, opponent):
         """Iterative deepening: search depth 1, 2, 3... until time runs out; return best Move."""
-        start_time = time.perf_counter()
         return random_move(board, reserves, player)   # TEMP: until search is done
 
-    def time_remaining(self, start_time):
-        """Returns if there is time remaining to make a move"""
-        return time.perf_counter() - start_time < STEP_TIME_LIMIT
+    def check_time(self):
+        """Stop the search if the time limit is reached."""
+        pass
 
     def search_root(self, board, reserves, depth):
         """Try every move for us at the given depth; return the best Move."""
-        pass
-
     def max_value(self, board, reserves, depth, alpha, beta, ply):
         """Our turn: MaxValue(s, alpha, beta) from the slides."""
         pass
 
     def min_value(self, board, reserves, depth, alpha, beta, ply):
         """Opponent's turn: MinValue(s, alpha, beta) from the slides."""
-        pass
-
     def result(self, board, reserves, player, mv):
         """Return copies of (board, reserves) with mv played."""
         pass
 
-    def terminal_value(self, board, last_mover, depth):
-        """Score if the last move ended the game, else None."""
-        pass
 
+    '''
+   # scoring function for 1 case,: finished games
+    def terminal_value(self, board, last_mover, depth, player):
+        """Score if the last move ended the game, else None."""
+        winner = check_winner(board, last_mover)
+        if winner == 0:
+            return None
+        if winner == player: 
+            return WIN + depth
+        if winner != player:
+            return -WIN - depth
+
+    '''
+        
     def evaluate(self, board, reserves):
         """Heuristic score of a position (issue #2)."""
         pass
