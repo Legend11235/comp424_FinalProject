@@ -30,16 +30,17 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         return random_move(board, reserves, player)
-'''
+    '''
 
 
     def step(self, board, reserves, player, opponent):
         """Iterative deepening: search depth 1, 2, 3... until time runs out; return best Move."""
+        start_time = time.perf_counter()
         return random_move(board, reserves, player)   # TEMP: until search is done
 
-    def check_time(self):
-        """Stop the search if the time limit is reached."""
-        pass
+    def time_remaining(self, start_time):
+        """Returns if there is time remaining to make a move"""
+        return time.perf_counter() - start_time < STEP_TIME_LIMIT
 
     def search_root(self, board, reserves, depth):
         """Try every move for us at the given depth; return the best Move."""
