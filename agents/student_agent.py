@@ -44,9 +44,21 @@ class StudentAgent(Agent):
         """Returns if there is time remaining to make a move"""
         return time.perf_counter() - start_time < STEP_TIME_LIMIT
 
-    def search_root(self, board, reserves, depth):
-        """Try every move for us at the given depth; return the best Move."""
-        pass
+    def search_root(self, board, reserves, player, opponent, depth):
+        best_move = None
+        best_value = float("-inf")
+        alpha = float("-inf")
+        beta = float("inf")
+
+        for move in get_valid_moves(board, reserves, player):
+            board_after_move, reserves_after_move = self.after(board, reserves, player, move)
+            value = self.min_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, 1)
+            if value > best_value:
+                best_value = value
+                best_move = move
+            alpha = max(alpha, best_value)
+
+        return best_move
 
     # pasted from greedy_agent.py
     def after(self, board, reserves, player, move):
@@ -62,24 +74,24 @@ class StudentAgent(Agent):
         execute_move(b, r, player, move)
         return b, r
 
-    def max_value(self, board, reserves, player, opponent, alpha, beta, ply):
+    def max_value(self, board, reserves, player, opponent, alpha, beta, count):
         """Our turn: MaxValue(s, alpha, beta) from the slides."""
-        if ply == CUTOFF:
+        if count == CUTOFF:
             return self.evaluate(board, reserves, player)
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
-            alpha = max(alpha, self.min_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, ply + 1))
+            alpha = max(alpha, self.min_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, count + 1))
             if alpha >= beta:
                 return beta
         return alpha
 
-    def min_value(self, board, reserves, player, opponent, alpha, beta, ply):
+    def min_value(self, board, reserves, player, opponent, alpha, beta, count):
         """Opponent's turn: MinValue(s, alpha, beta) from the slides."""
-        if ply == CUTOFF:
+        if count == CUTOFF:
             return self.evaluate(board, reserves, player)
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
-            beta = min(beta, self.max_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, ply + 1))
+            beta = min(beta, self.max_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, count + 1))
             if alpha >= beta:
                 return alpha
         return beta
