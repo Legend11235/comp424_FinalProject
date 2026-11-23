@@ -34,11 +34,10 @@ class StudentAgent(Agent):
         return random_move(board, reserves, player)
     '''
 
-
     def step(self, board, reserves, player, opponent):
-        """Iterative deepening: search depth 1, 2, 3... until time runs out; return best Move."""
+        """Returns the best move."""
         start_time = time.perf_counter()
-        return random_move(board, reserves, player)   # TEMP: until search is done
+        return self.search_root(board, reserves, player, opponent, 1)
 
     def time_remaining(self, start_time):
         """Returns if there is time remaining to make a move"""
@@ -76,25 +75,44 @@ class StudentAgent(Agent):
 
     def max_value(self, board, reserves, player, opponent, alpha, beta, count):
         """Our turn: MaxValue(s, alpha, beta) from the slides."""
+
+        terminal = self.terminal_test(board, reserves, opponent)
+        if terminal is not None:
+            return terminal
+        
         if count == CUTOFF:
             return self.evaluate(board, reserves, player)
+        
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
             alpha = max(alpha, self.min_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, count + 1))
             if alpha >= beta:
                 return beta
+            
         return alpha
 
     def min_value(self, board, reserves, player, opponent, alpha, beta, count):
         """Opponent's turn: MinValue(s, alpha, beta) from the slides."""
+
+        terminal = self.terminal_test(board, reserves, opponent)
+        if terminal is not None:
+            return terminal
+        
         if count == CUTOFF:
             return self.evaluate(board, reserves, player)
+        
         for move in get_valid_moves(board, reserves, player):
             board_after_move, reserves_after_move = self.after(board, reserves, player, move)
             beta = min(beta, self.max_value(board_after_move, reserves_after_move, opponent, player, alpha, beta, count + 1))
             if alpha >= beta:
                 return alpha
         return beta
+
+    def terminal_test(self, board, reserves, player):
+        winner = check_winner(board, player)
+        if winner is not None:
+            return self.evaluate(board, reserves, player)
+        return None
 
     def result(self, board, reserves, player, mv):
         """Return copies of (board, reserves) with mv played."""
