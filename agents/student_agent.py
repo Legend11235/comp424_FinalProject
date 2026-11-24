@@ -8,7 +8,7 @@ import numpy as np
 import time
 
 STEP_SCORE = {1: 1000, 2:500, 3:10, 4:0}
-CUTOFF = 2
+CUTOFF = 3
 WIN = 1000000
 
 @register_agent("student_agent")          # do not change this string
@@ -20,7 +20,7 @@ class StudentAgent(Agent):
         self.name = "StudentAgent"
 
     '''
-    # Defualt random strategy
+    # Default random strategy
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
 
@@ -38,7 +38,7 @@ class StudentAgent(Agent):
 
     def step(self, board, reserves, player, opponent):
         """Returns the best move."""
-        start_time = time.perf_counter()
+        start_time = time.perf_counter() # For later
         return self.search_root(board, reserves, player, opponent)
 
     def time_remaining(self, start_time):
@@ -118,49 +118,31 @@ class StudentAgent(Agent):
             return WIN
         return -WIN
 
-    '''
-    def result(self, board, reserves, player, mv):
-        """Return copies of (board, reserves) with mv played."""
-        pass
-
-    def terminal_value(self, board, last_mover, depth):
-        """Score if the last move ended the game, else None."""
-        pass
-    '''
-
     def evaluate(self, board, player, opponent):
-            """Heuristic score of a position (issue #2)."""
-            owners, sizes = top_view(board)
-            score = 0
-    
-            for l in LINES[WIN_LENGTH]:
-                # how many of our top pices on this line
-                mine = 0
-                # how many of opponent pices on this line
-                theirs = 0
-                blocked = False
-                for(row, col) in l:
-                    if owners[row, col] == player:
-                        mine += 1
-                    elif owners[row, col] == opponent:
-                        theirs += 1
-                    elif owners[row, col] == OBSTACLE:
-                        blocked = True
-                if blocked:
-                    continue
+        """Heuristic score of a position (issue #2)."""
+        owners, sizes = top_view(board)
+        score = 0
+
+        for line in LINES[WIN_LENGTH]:
+            mine = 0
+            theirs = 0
+
+            for row, col in line:
+                owner = owners[row, col]
+                if owner == OBSTACLE:
+                    break
+                if owner == player:
+                    mine += 1
+                elif owner == opponent:
+                    theirs += 1
+                # line can no longer contribute to the score
                 if mine > 0 and theirs > 0:
-                    continue
-    
+                    break
+            # loop completed without hitting break
+            else:
                 if mine > 0:
                     score += STEP_SCORE[4 - mine]
                 elif theirs > 0:
                     score -= STEP_SCORE[4 - theirs]
-    
-            return score
-                
-    
-                    
-                    
-    
-    
-            
+
+        return score
