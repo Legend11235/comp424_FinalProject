@@ -84,7 +84,7 @@ class StudentAgent(Agent):
                 if flag == "EXACT":
                     return max(alpha, min(value, beta)), alpha, beta
                 if flag == "AT_LEAST":
-                    # "At least something outside of our range" is a contradiction
+                    # "At least something above of our range" is a contradiction
                     if value >= beta:
                         return beta, alpha, beta
                     alpha = max(alpha, value)
