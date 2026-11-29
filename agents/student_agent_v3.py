@@ -10,6 +10,15 @@ import time
 STEP_SCORE = {1: 1000, 2:500, 3:10, 4:0}
 WIN = 1000000
 TIME_MARGIN = 0.1 # we will want to tweak this, but this is an idea for "how will you avoid running out of time?"
+WEIGHTS = {
+    # line features
+    "lines": 1,
+    "valid_lined": 0,
+    "double_threat": 0,
+    # piece features
+    "covered": 0,
+    "reveal_risk": 0,
+}
 
 class TimeoutError(Exception):
     """Raised when the agent runs out of time."""
