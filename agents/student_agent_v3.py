@@ -13,11 +13,13 @@ TIME_MARGIN = 0.1 # we will want to tweak this, but this is an idea for "how wil
 WEIGHTS = {
     # line features
     "lines": 1,
-    "valid_lined": 0,
+    "line_weighted": 0, # same as line but bigger peices will count for more
+    "valid_lines": 0, # lines that are blocked by pieces that can be gobbled
     "double_threat": 0,
     # piece features
     "covered": 0,
     "reveal_risk": 0,
+    "top_piece_large": 0
 }
 TEMPO = 1.5  # a starting guess for the weight of whose player's turn it is
 
