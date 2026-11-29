@@ -7,7 +7,7 @@ from constants import *
 import numpy as np
 import time
 
-STEP_SCORE = {1: 1000, 2:500, 3:10, 4:0}
+STEP_SCORE = {1: 100, 2:30, 3:10, 4:0}
 WIN = 1000000
 TIME_MARGIN = 0.1 # we will want to tweak this, but this is an idea for "how will you avoid running out of time?"
 WEIGHTS = {
@@ -19,6 +19,7 @@ WEIGHTS = {
     "covered": 0,
     "reveal_risk": 0,
 }
+TEMPO = 1.5  # a starting guess for the weight of whose player's turn it is
 
 class TimeoutError(Exception):
     """Raised when the agent runs out of time."""
@@ -125,7 +126,7 @@ class StudentAgent(Agent):
                 return terminal
             
             if count >= depth:
-                return self.evaluate(board, player, opponent)
+                return self.evaluate(board, player, opponent, opponent)
             
             key = state_key(board, reserves, opponent)
 
@@ -164,7 +165,7 @@ class StudentAgent(Agent):
             return terminal
         
         if count >= depth:
-            return self.evaluate(board, player, opponent)
+            return self.evaluate(board, player, opponent, player)
 
         key = state_key(board, reserves, player)
 
@@ -218,13 +219,11 @@ class StudentAgent(Agent):
             return WIN - count
         return -WIN + count
 
-
-
     #### UPDATED EVAL
 
-    def evaluate(self, board, player, opponent):
+    def evaluate(self, board, player, opponent, to_move):
         """Heuristic score of a position (issue #2)."""
-        key = board.tobytes()
+        key = (board.tobytes(), to_move)
         cached = self.evaluations.get(key)
         if cached is not None:
             return cached
@@ -243,15 +242,14 @@ class StudentAgent(Agent):
                     mine += 1
                 elif owner == opponent:
                     theirs += 1
-                # line can no longer contribute to the score
-                if mine > 0 and theirs > 0:
-                    break
-            # loop completed without hitting break
-            else:
-                if mine > 0:
-                    score += STEP_SCORE[4 - mine]
-                elif theirs > 0:
-                    score -= STEP_SCORE[4 - theirs]
+            else:  # runs only if the line has no obstacle
+                difference = mine - theirs
+                if difference > 0:
+                    weight = TEMPO if to_move == player else 1
+                    score += weight * STEP_SCORE[4 - difference]
+                elif difference < 0:
+                    weight = TEMPO if to_move == opponent else 1
+                    score -= weight * STEP_SCORE[4 - abs(difference)]
 
         self.evaluations[key] = score
         return score
