@@ -29,5 +29,6 @@
 # REMOVE THIS LATER
 !/agents/student_agent_idfs.py
 !/agents/student_agent_v3.py
+!/agents/student_agent_v4.py
 
 !/game_rules.txt
