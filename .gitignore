@@ -25,6 +25,8 @@
 !/agents/greedy_agent.py
 !/agents/human_agent.py
 !/agents/student_agent.py
+!/agents/alphabeta_agent.py
+!/agents/mcts_agent.py
 
 # REMOVE THIS LATER
 !/agents/student_agent_idfs.py
