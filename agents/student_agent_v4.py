@@ -25,11 +25,15 @@ W_BLOCKED = 1
 ENEMY_DIVISOR = (1.0 / W_SMALL, 1.0 / W_MEDIUM, 1.0 / W_LARGE)
 INF = float("inf")
 
+# Max entries for the 'best' and 'evaluations' caches
+MAX_BEST = 200000
+MAX_EVALUATIONS = 300000
+
 class TimeoutError(Exception):
     """Raised when the agent runs out of time."""
     pass
 
-@register_agent("student_agent_v5")          # CHANGED - make sure to change back if this becomes student_agent.py
+@register_agent("student_agent_v4")          # CHANGED - make sure to change back if this becomes student_agent.py
 class StudentAgent(Agent):
     def __init__(self):
         """Set up your agent. This runs once per game, before the first move, and must finish
@@ -75,6 +79,7 @@ class StudentAgent(Agent):
     def step(self, board, reserves, player, opponent):
         """Returns the best move."""
         self.deadline = time.perf_counter() + STEP_TIME_LIMIT - TIME_MARGIN
+        self.trim_caches()
         if self.live is None: self.setup_lines(board)
 
         # Once we call self.searchRoot, we only end up back here after an exception or a win. So we need to have a fallback move
@@ -95,6 +100,12 @@ class StudentAgent(Agent):
                 break
             depth += 1
         return best_move
+
+    def trim_caches(self):
+        if len(self.evaluations) > MAX_EVALUATIONS:
+            self.evaluations = dict(list(self.evaluations.items())[-MAX_EVALUATIONS // 2:])
+        if len(self.best) > MAX_BEST:
+            self.best = dict(list(self.best.items())[-MAX_BEST // 2:])
 
     def get_move_order(self, moves, key):
         # This is where we'd also specify that we want to try moves that have previously resulted in prunes first. Left out
