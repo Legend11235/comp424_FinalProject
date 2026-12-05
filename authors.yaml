@@ -1,10 +1,10 @@
-- name: Guha, Sohum Kumar
-  mcgill_id: 261166650
-  email: sohum.guha@mail.mcgill.ca
-
 - name: Kim, Edwin Dahoon
   mcgill_id: 261148955
   email: edwin.kim@mail.mcgill.ca
+
+- name: Guha, Sohum Kumar
+  mcgill_id: 261166650
+  email: sohum.guha@mail.mcgill.ca
 
 - name: Perz, Noah Gordon
   mcgill_id: 261172815
