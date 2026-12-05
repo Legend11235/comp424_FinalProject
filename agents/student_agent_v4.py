@@ -56,6 +56,10 @@ class StudentAgent(Agent):
         self.lines = LINES[WIN_LENGTH]
         self.live = None
 
+        # killer moves
+        # for each depth we keep the last 2 moves that caused a cutoff
+        self.killers = {}
+
     def setup_lines(self, board):
         n = BOARD_SIZE * BOARD_SIZE
 
@@ -80,6 +84,7 @@ class StudentAgent(Agent):
         """Returns the best move."""
         self.deadline = time.perf_counter() + STEP_TIME_LIMIT - TIME_MARGIN
         self.trim_caches()
+        self.killers = {}
         if self.live is None: self.setup_lines(board)
 
         # Once we call self.searchRoot, we only end up back here after an exception or a win. So we need to have a fallback move
@@ -107,7 +112,7 @@ class StudentAgent(Agent):
         if len(self.best) > MAX_BEST:
             self.best = dict(list(self.best.items())[-MAX_BEST // 2:])
 
-    def get_move_order(self, moves, key):
+    def get_move_order(self, moves, key, count):
         # This is where we'd also specify that we want to try moves that have previously resulted in prunes first. Left out
         # for now as that means we'd have to call .index directly on moves given the "killer" moves
         order = []
@@ -115,8 +120,22 @@ class StudentAgent(Agent):
         best = entry[0] if entry is not None else None
         if best is not None:
             order.append(best)
-        order.extend(i for i in range(len(moves)) if i != best)
+        for killer in self.killers.get(count, []):
+            try:
+                i = moves.index(killer)
+            except ValueError:
+                continue
+            if i not in order:
+                order.append(i)
+        order.extend(i for i in range(len(moves)) if i not in order)
         return order
+
+    def add_killer(self, move, count):
+        killers = self.killers.setdefault(count, [])
+        if move in killers:
+            killers.remove(move)
+        killers.insert(0, move)
+        del killers[2:]
 
     def check_time(self):
         """Throws if agent is out of time"""
@@ -178,7 +197,7 @@ class StudentAgent(Agent):
             moves = get_valid_moves(board, reserves, opponent)
             if not moves:
                 return WIN - count
-            order = self.get_move_order(moves, key)
+            order = self.get_move_order(moves, key, count)
 
             best_move = order[0]
             flag = "AT_LEAST" # Start off assuming we never find anything better than beta
@@ -194,6 +213,7 @@ class StudentAgent(Agent):
                 if beta <= alpha:
                     best_move = i
                     flag = "AT_MOST" # Value is AT MOST alpha
+                    self.add_killer(moves[i], count)
                     break
 
             self.best[key] = (best_move, beta, depth - count, flag)
@@ -217,7 +237,7 @@ class StudentAgent(Agent):
         moves = get_valid_moves(board, reserves, player)
         if not moves:
             return -WIN + count
-        order = self.get_move_order(moves, key)
+        order = self.get_move_order(moves, key, count)
 
         best_move = order[0]
         flag = "AT_MOST" # Start off assuming we never find anything better than alpha
@@ -233,6 +253,7 @@ class StudentAgent(Agent):
             if alpha >= beta:
                 best_move = i
                 flag = "AT_LEAST" # Value is AT LEAST beta
+                self.add_killer(moves[i], count)
                 break
 
         self.best[key] = (best_move, alpha, depth - count, flag)
