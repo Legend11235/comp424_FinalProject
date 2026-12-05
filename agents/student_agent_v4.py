@@ -8,9 +8,9 @@ import numpy as np
 import time
 
 WIN = 1000000
-TIME_MARGIN = 0.1 # we will want to tweak this, but this is an idea for "how will you avoid running out of time?"
+TIME_MARGIN = 0.25
 
-# ---------------------------------------------------------------- evaluation weights (tune these)
+# Evaluation Weights
 # Base line score from player p's perspective:
 #   (number of p's top pieces on the line) ** LINE_EXP  /  (W_SMALL ** ns * W_MEDIUM ** nm * W_LARGE ** nl)
 # where ns, nm, nl count the opponent's top pieces of each size on that line.
@@ -18,11 +18,9 @@ LINE_EXP = 3
 W_SMALL = 1.328
 W_MEDIUM = 2.659
 W_LARGE = 4.837
-# Multiplier on the cheapest "move cost" (support + defense) of upgrading a line from n to n + 1 pieces.
-W_MOVE_COST = 0.177
-W_BLOCKED = 1
-# Precomputed from the weights above: index by piece size (SMALL, MEDIUM, LARGE).
-ENEMY_DIVISOR = (1.0 / W_SMALL, 1.0 / W_MEDIUM, 1.0 / W_LARGE)
+W_MOVE_COST = 0.177 # Multiplier on the cheapest "move cost" (support + defense) of upgrading a line from n to n + 1 pieces.
+W_BLOCKED = 1 # Multipler on lines that cannot be upgraded (i.e. blocked by a large piece); set to 1, which means off (this feature did not meaningfully impact results)
+ENEMY_DIVISOR = (1.0 / W_SMALL, 1.0 / W_MEDIUM, 1.0 / W_LARGE) # Precomputed from the weights above: index by piece size (SMALL, MEDIUM, LARGE).
 INF = float("inf")
 
 # Max entries for the 'best' and 'evaluations' caches
@@ -52,33 +50,25 @@ class StudentAgent(Agent):
         # Eval cache, keyed by board + reserves (the eval reads both: a piece in reserve costs nothing to play)
         self.evaluations = {}
 
-        # The lines of this game, and for every cell the indices of the lines that pass through it
-        self.lines = LINES[WIN_LENGTH]
+        # Track all lines that do NOT have an obstacle ("live" lines)
         self.live = None
 
-        # killer moves
-        # for each depth we keep the last 2 moves that caused a cutoff
+        # For each depth we keep the last 2 moves that caused a cutoff; "killer moves"
         self.killers = {}
 
     def setup_lines(self, board):
-        n = BOARD_SIZE * BOARD_SIZE
-
-        obstacle = set()
-        for r in range(BOARD_SIZE):
-            for c in range(BOARD_SIZE):
-                if board[r, c, 0] == OBSTACLE:
-                    obstacle.add(r * BOARD_SIZE + c)
+        """Once per game: determine which lines do not pass through the obstacle ("live lines")"""
+        # Find the obstacle, model it as a flattened cell
+        r, c = np.argwhere(board[:, :, 0] == OBSTACLE)[0]
+        obstacle = r * BOARD_SIZE + c
 
         self.live = []
         for line in LINES[WIN_LENGTH]:
-            cells = tuple(r * BOARD_SIZE + c for r, c in line)
-            if not obstacle.intersection(cells):
-                self.live.append(cells)
-
-        self.last_line = [-1] * n
-        for i, cells in enumerate(self.live):
-            for cell in cells:
-                self.last_line[cell] = i
+            cells = tuple(rr * BOARD_SIZE + cc for rr, cc in line)
+            if obstacle in cells:
+                # This is not a live line
+                continue
+            self.live.append(cells)
 
     def step(self, board, reserves, player, opponent):
         """Returns the best move."""
@@ -107,19 +97,23 @@ class StudentAgent(Agent):
         return best_move
 
     def trim_caches(self):
+        """Trim best move and evaluation caches when they get too large"""
         if len(self.evaluations) > MAX_EVALUATIONS:
             self.evaluations = dict(list(self.evaluations.items())[-MAX_EVALUATIONS // 2:])
         if len(self.best) > MAX_BEST:
             self.best = dict(list(self.best.items())[-MAX_BEST // 2:])
 
     def get_move_order(self, moves, key, count):
-        # This is where we'd also specify that we want to try moves that have previously resulted in prunes first. Left out
-        # for now as that means we'd have to call .index directly on moves given the "killer" moves
+        """Order the indicies of the moves such that promising moves (last best, killer moves) are tried first."""
         order = []
         entry = self.best.get(key)
         best = entry[0] if entry is not None else None
+
+        # First move to try: the last best move
         if best is not None:
             order.append(best)
+
+        # Next move to try: previous killer moves (at this depth) if said move is legal (not legal => not present in moves; ValueError)
         for killer in self.killers.get(count, []):
             try:
                 i = moves.index(killer)
@@ -127,10 +121,13 @@ class StudentAgent(Agent):
                 continue
             if i not in order:
                 order.append(i)
+
+        # Add the rest of the moves
         order.extend(i for i in range(len(moves)) if i not in order)
         return order
 
     def add_killer(self, move, count):
+        """Add a killer move, ensuring we track no more than 2"""
         killers = self.killers.setdefault(count, [])
         if move in killers:
             killers.remove(move)
@@ -143,6 +140,7 @@ class StudentAgent(Agent):
             raise TimeoutError()
 
     def lookup(self, key, depth, alpha, beta, count):
+        """See if a valid value -- or more promising values of alpha or beta -- have been cached at this node"""
         curr_best = self.best.get(key)
         if curr_best is not None and count > 0:
             _, value, d, flag = curr_best
@@ -167,6 +165,7 @@ class StudentAgent(Agent):
         return None, alpha, beta
 
     def search_root(self, board, reserves, player, opponent, depth):
+        """Search start; treats the very first move as a MAX node and initiates alpha-beta search"""
         alpha = float("-inf")
         beta = float("inf")
         count = 0
@@ -220,6 +219,7 @@ class StudentAgent(Agent):
             return beta
 
     def max_value(self, board, reserves, player, opponent, alpha, beta, count, depth):
+        """Player's turn: MaxValue(s, alpha, beta) from the slides."""
         self.check_time()
         terminal = self.terminal_test(board, opponent, player, count)
         if terminal is not None:
@@ -262,7 +262,8 @@ class StudentAgent(Agent):
     def after(self, board, reserves, player, move):
         """Return board position after `player` plays `move`. The original arrays are not changed."""
         updated_board, updated_reserves = copy_state(board, reserves)
-        # this is essentially execute_move() from the helpers without the move validity check
+        # this is essentially execute_move() from the helpers without the move validity check. We only ever consider valid moves
+        # so we don't need this check
         if move.src is None:
             updated_reserves[player, move.size] -= 1
         else:
@@ -271,6 +272,7 @@ class StudentAgent(Agent):
         return updated_board, updated_reserves
 
     def terminal_test(self, board, last_mover, player, count):
+        """Check is a state is a win for either player. Deeper wins are worth slightly less"""
         winner = check_winner(board, last_mover)
         if winner == 0:
             return None
@@ -279,19 +281,17 @@ class StudentAgent(Agent):
         return -WIN + count
 
     def evaluate(self, board, reserves, player, opponent):
+        """Evaluation function to compute the estimated value of a leaf node encountered"""
         key = board.tobytes() + reserves.tobytes()
         cached = self.evaluations.get(key)
         if cached is not None:
             return cached
         
-        # reserves has an empty first list as its indexed by 1 or 2 (representing the players)
-        # this pattern is continued with cheapest - we do cheapest[player][size] for player in {1, 2}
         res = reserves.tolist()
-        cheapest = [None,
-            [0.0 if res[1][s] > 0 else INF for s in (SMALL, MEDIUM, LARGE)],
-            [0.0 if res[2][s] > 0 else INF for s in (SMALL, MEDIUM, LARGE)]]
-
         n = BOARD_SIZE * BOARD_SIZE
+        
+        # lift_costs[cell]: cost of lifting the top piece on this cell, summed over every live line through the cell
+        lift_costs = [0.0] * n
         top_owners, under_owners = [EMPTY] * n, [EMPTY] * n
         top_sizes, under_sizes = [-1] * n, [-1] * n
         cell = 0
@@ -312,7 +312,6 @@ class StudentAgent(Agent):
                             break
                 cell += 1
 
-        lift_costs = [0.0] * n
         player_upgrade_size_req = [0] * len(self.live)
         opponent_upgrade_size_req = [0] * len(self.live)
         base_line_costs = [[0.0, 0.0, 0.0] for _ in self.live]
@@ -346,7 +345,8 @@ class StudentAgent(Agent):
             for cell in line:
                 # o = the player on top, assuming the cell is not empty...
                 o = top_owners[cell]
-                if o == EMPTY or not ALLOW_MOVES or cheapest[o][top_sizes[cell]] == 0.0: continue
+                # Skip: empty cells, no board moves, or o still has this size in reserve (then a reserve piece is free)
+                if o == EMPTY or not ALLOW_MOVES or res[o][top_sizes[cell]] > 0: continue
 
                 # x = the other player
                 x = o % 2 + 1
@@ -370,16 +370,40 @@ class StudentAgent(Agent):
 
                 # o's new base can only be worse (lifted a piece) and x's new base can only be better (o lost a piece and/or revealed x's piece)
                 lift_costs[cell] += (base_line_costs[i][o] - o_new_base) + (x_new_base - base_line_costs[i][x])
-                if self.last_line[cell] == i:
-                    # If this is the last line we will visit that contains the cell, the lift cost is finalized
-                    cheapest[o][top_sizes[cell]] = min(cheapest[o][top_sizes[cell]], lift_costs[cell])
+
+        # Determine the cells that are owned by each player (i.e. the player has a top piece on that cell)
+        # Sort the cells in order of increasing lift cost of said top piece
+        pieces = [None, [], []]
+        for cell in range(n):
+            if top_owners[cell] == PLAYER_1 or top_owners[cell] == PLAYER_2:
+                pieces[top_owners[cell]].append(cell)
+        pieces[1].sort(key=lift_costs.__getitem__)
+        pieces[2].sort(key=lift_costs.__getitem__)
+
+        # Determine the largest size of piece player p still has in reserve (-1 if none)
+        max_reserve = [None, -1, -1]
+        for p in (PLAYER_1, PLAYER_2):
+            for s in (LARGE, MEDIUM, SMALL):
+                if res[p][s] > 0:
+                    max_reserve[p] = s
+                    break
 
         total = [0, 0.0, 0.0]
         for i in range(len(self.live)):
             for p, req in ((player, player_upgrade_size_req[i]), (opponent, opponent_upgrade_size_req[i])):
                 b = base_line_costs[i][p]
                 if b == 0.0: continue
-                cost = min(cheapest[p][req:]) if req <= LARGE else INF
+                cost = INF
+                if req <= max_reserve[p]:
+                    # A big enough piece is in the reserve - no upgrade cost
+                    cost = 0.0
+                elif req <= LARGE:
+                    line = self.live[i]
+                    # Cheapest lift cost is that of the first big enough piece in pieces[p] (sorted by ascending cost)
+                    for cell in pieces[p]:
+                        if top_sizes[cell] >= req and cell not in line:
+                            cost = lift_costs[cell]
+                            break
                 if cost == INF:
                     b *= W_BLOCKED
                 else:
