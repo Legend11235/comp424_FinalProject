@@ -238,19 +238,16 @@ class StudentAgent(Agent):
         self.best[key] = (best_move, alpha, depth - count, flag)
         return alpha
 
-    # pasted from greedy_agent.py
     def after(self, board, reserves, player, move):
-        """Return the position after `player` plays `move`. The original arrays are not changed.
-
-        Takes:  board, reserves - the position before the move.
-                player          - the player who moves, 1 or 2.
-                move            - a legal Move for that player.
-        Returns: (board, reserves), new arrays with the move played.
-        Example: b2, r2 = after(board, reserves, 1, Move(None, (0, 0), LARGE))
-        """
-        b, r = copy_state(board, reserves)
-        execute_move(b, r, player, move)
-        return b, r
+        """Return board position after `player` plays `move`. The original arrays are not changed."""
+        updated_board, updated_reserves = copy_state(board, reserves)
+        # this is essentially execute_move() from the helpers without the move validity check
+        if move.src is None:
+            updated_reserves[player, move.size] -= 1
+        else:
+            updated_board[move.src[0], move.src[1], move.size] = EMPTY
+        updated_board[move.dest[0], move.dest[1], move.size] = player
+        return updated_board, updated_reserves
 
     def terminal_test(self, board, last_mover, player, count):
         winner = check_winner(board, last_mover)
